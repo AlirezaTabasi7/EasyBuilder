@@ -33,6 +33,19 @@ namespace EasyBuilder
         public abstract Task<string> AskAsync(string systemPrompt, string prompt, CancellationToken cancellationToken);
     }
 
+    /// <summary>What Generate wrote: the changelog notes, and the test cases when they were asked for (else empty).</summary>
+    internal readonly struct ChangelogResult
+    {
+        public readonly string Notes;
+        public readonly string TestCases;
+
+        public ChangelogResult(string notes, string testCases)
+        {
+            Notes = notes;
+            TestCases = testCases;
+        }
+    }
+
     /// <summary>
     /// Writes changelog notes from a range of git commits (by default since the last tag), with Unity's AI Assistant or an AI
     /// command-line tool installed on this machine (Claude Code, Codex, Gemini).
@@ -73,8 +86,10 @@ namespace EasyBuilder
         /// <param name="from">The first commit, tag or branch included. Empty: the commits after the newest tag before <paramref name="to"/>.</param>
         /// <param name="to">The last commit, tag or branch included. Empty: HEAD.</param>
         /// <param name="instructions">Optional extra instructions from the user, e.g. which changes to focus on.</param>
-        public static async Task<string> GenerateAsync(ChangelogAI ai, ChangelogDetail detail, int timeoutSeconds,
-            string from = null, string to = null, string instructions = null, CancellationToken cancellationToken = default)
+        /// <param name="includeTestCases">Also write test cases for the test team, after the notes.</param>
+        public static async Task<ChangelogResult> GenerateAsync(ChangelogAI ai, ChangelogDetail detail, int timeoutSeconds,
+            string from = null, string to = null, string instructions = null, bool includeTestCases = false,
+            CancellationToken cancellationToken = default)
         {
             var commits = GetCommits(from, to, out var range);
 
@@ -89,6 +104,7 @@ namespace EasyBuilder
                              ? "Extra instructions from the user (follow them, but keep the line format above and never invent changes):\n" +
                                $"{instructions}\n\n"
                              : string.Empty) +
+                         (includeTestCases ? TestCasesInstructions + "\n\n" : string.Empty) +
                          $"Commits {range}, newest first:\n\n{commits}";
             timeoutSeconds = Mathf.Clamp(timeoutSeconds, MinTimeoutSeconds, MaxTimeoutSeconds);
 
@@ -118,20 +134,83 @@ namespace EasyBuilder
             if (string.IsNullOrWhiteSpace(answer))
                 throw new InvalidOperationException($"{ai.DisplayName} returned an empty answer.");
 
+            var testCases = string.Empty;
+
+            if (includeTestCases)
+            {
+                var marker = TestCasesMarkerPattern.Match(answer);
+
+                if (marker.Success)
+                {
+                    testCases = CleanTestCases(answer.Substring(marker.Index + marker.Length));
+                    answer = answer.Substring(0, marker.Index);
+                }
+            }
+
             var notes = Clean(answer);
 
-            if (notes.Trim('.', ' ').Equals("NONE", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException($"No changes worth listing at the {detail} detail level in the commits {range}" +
-                                                    (hasInstructions ? " that match the instructions." : ".") +
-                                                    (detail < ChangelogDetail.Detailed ? " Try the Detailed level." : "") +
-                                                    (hasInstructions ? " Or change the instructions." : ""));
+            // With test cases, a refactor that isn't listed at this detail level can still need testing.
+            if (notes.Trim('.', ' ').Equals("NONE", StringComparison.OrdinalIgnoreCase) || (includeTestCases && string.IsNullOrWhiteSpace(notes)))
+            {
+                if (testCases.Length == 0)
+                    throw new InvalidOperationException($"No changes worth listing at the {detail} detail level in the commits {range}" +
+                                                        (hasInstructions ? " that match the instructions." : ".") +
+                                                        (detail < ChangelogDetail.Detailed ? " Try the Detailed level." : "") +
+                                                        (hasInstructions ? " Or change the instructions." : ""));
 
-            return notes;
+                notes = string.Empty;
+            }
+
+            return new ChangelogResult(notes, testCases);
+        }
+
+        private const string TestCasesMarker = "TEST CASES:";
+
+        // The marker on its own line, maybe as a heading or in bold.
+        private static readonly Regex TestCasesMarkerPattern =
+            new(@"^[ \t#*_]*TEST CASES:?[ \t*_]*$", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+
+        private const string TestCasesInstructions =
+            "The test team also needs test cases. After the notes, write a line with exactly `" + TestCasesMarker + "`, then one " +
+            "test case per line, starting with `- `.\n" +
+            "Cover every change in the commits that could break something, whatever the detail level: features, fixes, and " +
+            "especially refactors, performance work and other internal changes, since those can break features players use. For " +
+            "an internal change, say which features it touches and should be checked.\n" +
+            "Write each test case as a short, concrete check a tester can do in the game, e.g. " +
+            "`- Buy an item in the shop: coins go down and the item is in the inventory`. Never invent changes.\n" +
+            "If the notes are NONE, still write NONE first, then the test cases.";
+
+        // One "- text" test case per line, so they're easy to tell apart; indented lines under a test case (steps) are kept.
+        private static string CleanTestCases(string text)
+        {
+            var lines = new List<string>();
+
+            foreach (var rawLine in Changelog.Normalize(text).Split('\n'))
+            {
+                if (string.IsNullOrWhiteSpace(rawLine) || rawLine.TrimStart().StartsWith("```"))
+                    continue;
+
+                var line = rawLine.Trim();
+
+                if (char.IsWhiteSpace(rawLine[0]) && lines.Count > 0)
+                {
+                    lines.Add("  " + line);
+                    continue;
+                }
+
+                // "- [ ] text", "1. text", "* text" → "text".
+                line = Regex.Replace(line, @"^([-*+]|\d+[.)])\s+(\[[ xX]\]\s+)?", string.Empty);
+
+                if (line.Length > 0 && !line.Equals("NONE", StringComparison.OrdinalIgnoreCase))
+                    lines.Add("- " + line);
+            }
+
+            return string.Join("\n", lines);
         }
 
         private const string SystemPrompt =
             "You write release notes for a game build from git commit messages.\n" +
-            "Answer with the notes only, one change per line, in the form `type(scope): description` or `type: description`.\n" +
+            "Answer with the notes only (followed by test cases when asked for them), one change per line, in the form `type(scope): description` or `type: description`.\n" +
             "Use only these types: feat, fix, perf, refactor, docs, chore. Add `!` after the type for breaking changes.\n" +
             "Write short descriptions a player or tester understands, e.g. `fix: Crash when opening the shop`.\n" +
             "Merge commits that describe the same change, skip merge commits and version bumps, and never invent changes.\n" +

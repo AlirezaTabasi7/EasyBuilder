@@ -201,6 +201,17 @@ For the notes of one release, leave From empty and set To to its tag (e.g. `v2.1
 
 **Instructions** (optional, saved with the version) tells the AI what you want from those commits, e.g. *Only the shop and inventory changes*, *Leave out the editor tools* or *Write it for testers*. The notes keep the usual one-change-per-line format, and the AI still only lists changes found in the commits.
 
+**Include Test Cases** (under **Options**) is for the test team. When it's on, **Generate** also writes test cases into the version's **Test Cases** field: short checks a tester can do in the game, covering every change in the commits, including refactors and other internal changes that don't show in the notes but can break features. The changelog file then lists them after the notes as a checklist:
+
+```markdown
+## Test Cases
+
+- [ ] Buy an item in the shop: coins go down and the item is in the inventory
+- [ ] Open and close the settings menu several times: no stutter or missing buttons
+```
+
+You can edit them like the notes. They're only written to the changelog file next to the builds, never to the history file.
+
 While it runs, the button turns into **Cancel** and counts the seconds. **AI Timeout (s)** under **Options** (120 by default) stops waiting after that many seconds and stops the tool.
 
 Generate is only available in the Editor (the window or the version's Inspector). On CI, the version's saved notes are used, or pass notes with `-ebChangelogFile`.

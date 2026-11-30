@@ -20,6 +20,7 @@ namespace EasyBuilder
         public const string CommitsFromProperty = nameof(commitsFrom);
         public const string CommitsToProperty = nameof(commitsTo);
         public const string GenerateInstructionsProperty = nameof(generateInstructions);
+        public const string TestCasesProperty = nameof(testCases);
 
         /// <summary>Where new version assets go when there are none yet. Never inside the package, which can be read-only.</summary>
         public const string DefaultFolder = "Assets/Versions";
@@ -42,12 +43,16 @@ namespace EasyBuilder
         [Tooltip("Optional extra instructions for the AI when generating the notes, e.g. \"Only the shop changes\" or \"Leave out the editor tools\".")]
         [SerializeField, TextArea(2, 6)] private string generateInstructions;
 
+        [Tooltip("What the test team should check in this version, one test case per line. Written after the notes in the changelog file when Include Test Cases is on.")]
+        [SerializeField, TextArea(4, 20)] private string testCases;
+
         public string Version => version;
         public int BuildNumber => buildNumber;
         public string Notes => notes;
         public string CommitsFrom => commitsFrom;
         public string CommitsTo => commitsTo;
         public string GenerateInstructions => generateInstructions;
+        public string TestCases => testCases;
 
         /// <summary>"1.2.0 (build 46)".</summary>
         public string DisplayName => $"{(string.IsNullOrWhiteSpace(version) ? "(no version)" : version)} (build {buildNumber})";

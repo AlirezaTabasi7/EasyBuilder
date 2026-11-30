@@ -220,6 +220,16 @@ namespace EasyBuilder
                           "Detailed: everything, including docs, maintenance and indented detail lines. Breaking changes are always listed.",
             });
 
+            var testCasesToggle = new Toggle("Include Test Cases")
+            {
+                bindingPath = EasyBuilderSettings.IncludeTestCasesProperty,
+                tooltip = "For the test team. Generate also writes test cases from the commits, refactors and other internal " +
+                          "changes included, into the version's Test Cases. The changelog file lists them after the notes.",
+            };
+            // Next frame, once the binding has written the new value to the settings.
+            testCasesToggle.RegisterValueChangedCallback(_ => _versionFields.schedule.Execute(_versionFields.RefreshAI));
+            options.Add(testCasesToggle);
+
             var timeoutField = new IntegerField("AI Timeout (s)")
             {
                 isDelayed = true,

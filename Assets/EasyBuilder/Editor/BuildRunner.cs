@@ -59,6 +59,12 @@ namespace EasyBuilder
             /// <summary>Which kinds of changes are written out. Breaking changes always are.</summary>
             public ChangelogDetail ChangelogDetail = ChangelogDetail.Normal;
 
+            /// <summary>
+            /// For the test team, one test case per line. When set, they are listed after the notes in the changelog file
+            /// (not in the history file).
+            /// </summary>
+            public string TestCases;
+
             /// <summary>Set by <see cref="Run"/>: the release-notes file it wrote, or null.</summary>
             public string WrittenChangelogPath { get; internal set; }
         }
@@ -256,17 +262,24 @@ namespace EasyBuilder
         {
             request.WrittenChangelogPath = null;
             var notes = EasyBuilder.Changelog.Normalize(request.Changelog);
+            var testCases = EasyBuilder.Changelog.FormatTestCases(request.TestCases);
 
-            if (notes.Length == 0 || !results.Any(result => result.Result == BuildResult.Succeeded))
+            if ((notes.Length == 0 && testCases.Length == 0) || !results.Any(result => result.Result == BuildResult.Succeeded))
                 return;
 
             var formatted = EasyBuilder.Changelog.Format(notes, request.ChangelogDetail);
 
-            if (formatted.Length == 0)
+            if (formatted.Length == 0 && testCases.Length == 0)
             {
                 Debug.LogWarning($"[EasyBuilder] No changelog was written: at the {request.ChangelogDetail} detail level, none of the notes are listed.");
                 return;
             }
+
+            var hasListedNotes = formatted.Length > 0;
+
+            // First the changelog, then the test cases for the test team.
+            if (testCases.Length > 0)
+                formatted = (formatted.Length > 0 ? formatted + "\n\n" : string.Empty) + "## Test Cases\n\n" + testCases;
 
             try
             {
@@ -278,7 +291,8 @@ namespace EasyBuilder
                 Debug.LogError($"[EasyBuilder] Couldn't write the changelog file: {e.Message}");
             }
 
-            if (string.IsNullOrWhiteSpace(request.ChangelogHistoryFile))
+            // The history is for players: notes only, no test cases.
+            if (string.IsNullOrWhiteSpace(request.ChangelogHistoryFile) || !hasListedNotes)
                 return;
 
             if (!allSucceeded)
@@ -555,6 +569,7 @@ namespace EasyBuilder
                 Changelog = saved.Changelog,
                 ChangelogHistoryFile = saved.ChangelogHistoryFile,
                 ChangelogDetail = saved.ChangelogDetail,
+                TestCases = saved.TestCases,
             };
 
             var versionProfileArgument = GetArgument(args, "-ebVersionProfile");
@@ -563,6 +578,7 @@ namespace EasyBuilder
             {
                 request.Version = LoadAsset<VersionProfileSO>(versionProfileArgument);
                 request.Changelog = request.Version != null ? request.Version.Notes : null;
+                request.TestCases = request.Version != null && EasyBuilderSettings.instance.IncludeTestCases ? request.Version.TestCases : null;
 
                 if (request.Version == null)
                     errors.Add($"Version profile not found: {versionProfileArgument}");

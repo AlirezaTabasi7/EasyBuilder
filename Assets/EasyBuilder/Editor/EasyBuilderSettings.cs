@@ -23,6 +23,7 @@ namespace EasyBuilder
         public const string ChangelogHistoryFileProperty = nameof(changelogHistoryFile);
         public const string ChangelogDetailProperty = nameof(changelogDetail);
         public const string ChangelogAITimeoutProperty = nameof(changelogAITimeout);
+        public const string IncludeTestCasesProperty = nameof(includeTestCases);
 
         [SerializeField] private List<BaseBuildProfileSO> profiles = new();
         [SerializeField] private List<BaseBuildProfileSO> disabledProfiles = new();
@@ -35,6 +36,7 @@ namespace EasyBuilder
         [SerializeField] private ChangelogDetail changelogDetail = ChangelogDetail.Normal;
         [SerializeField] private string changelogAI;
         [SerializeField] private int changelogAITimeout = ChangelogGenerator.DefaultTimeoutSeconds;
+        [SerializeField] private bool includeTestCases;
         // Up to v2.1 the notes were kept here; they move into the first version profile created.
         [SerializeField, FormerlySerializedAs("changelog")] private string legacyChangelog;
         [SerializeField] private bool legacySelectionImported;
@@ -114,6 +116,11 @@ namespace EasyBuilder
 
         public ChangelogDetail ChangelogDetail => changelogDetail;
 
+        /// <summary>
+        /// For the test team: Generate also writes test cases, and the changelog file lists them after the notes.
+        /// </summary>
+        public bool IncludeTestCases => includeTestCases;
+
         /// <summary>The version that is built: its version, build number and changelog notes.</summary>
         public VersionProfileSO VersionProfile => versionProfile;
 
@@ -150,6 +157,7 @@ namespace EasyBuilder
             Changelog = versionProfile != null ? versionProfile.Notes : null,
             ChangelogHistoryFile = changelogHistoryFile,
             ChangelogDetail = changelogDetail,
+            TestCases = includeTestCases && versionProfile != null ? versionProfile.TestCases : null,
         };
 
         // Up to v1.2 the selection was kept in Assets/Plugins/buildProfile.txt.

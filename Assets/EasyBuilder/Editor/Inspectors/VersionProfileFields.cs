@@ -19,6 +19,7 @@ namespace EasyBuilder
 
         private readonly Button _generateButton;
         private readonly HelpBox _cantGenerateInfo;
+        private readonly VisualElement _testCasesGroup;
 
         private VersionProfileSO _profile;
         private SerializedObject _serialized;
@@ -88,6 +89,28 @@ namespace EasyBuilder
             notesField.style.marginTop = 4;
             notesField.style.whiteSpace = WhiteSpace.Normal;
             Add(notesField);
+
+            // For the test team; shown when Include Test Cases is on under Options.
+            _testCasesGroup = new VisualElement();
+            _testCasesGroup.style.marginTop = 6;
+
+            var testCasesLabel = new Label("Test Cases")
+            {
+                tooltip = "What the test team should check in this version, one test case per line. Generate writes them from the " +
+                          "commits (refactors included), and the changelog file lists them after the notes.",
+            };
+            testCasesLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+            testCasesLabel.style.marginLeft = 3;
+            _testCasesGroup.Add(testCasesLabel);
+
+            var testCasesField = new TextField { multiline = true, isDelayed = true, bindingPath = VersionProfileSO.TestCasesProperty };
+            testCasesField.textEdition.placeholder = "- Buy an item in the shop: coins go down and the item is in the inventory\n" +
+                                                     "- Open the settings menu: every button works\n\nOne test case per line, or Generate them.";
+            testCasesField.textEdition.hidePlaceholderOnFocus = true;
+            testCasesField.style.minHeight = 80;
+            testCasesField.style.whiteSpace = WhiteSpace.Normal;
+            _testCasesGroup.Add(testCasesField);
+            Add(_testCasesGroup);
 
             RefreshAI();
 
@@ -228,6 +251,9 @@ namespace EasyBuilder
             var selected = ChangelogGenerator.Resolve(EasyBuilderSettings.instance.ChangelogAI);
             var isInstalled = selected.IsAvailable();
             var gitProblem = ChangelogGenerator.GetGitProblem();
+            var includeTestCases = EasyBuilderSettings.instance.IncludeTestCases;
+
+            SetVisible(_testCasesGroup, includeTestCases);
 
             // Disabled buttons don't always show their tooltip, so the reasons are also written out here.
             var reasons = new System.Collections.Generic.List<string>();
@@ -249,7 +275,8 @@ namespace EasyBuilder
             _generateButton.tooltip = gitProblem != null ? $"Can't generate: {gitProblem}"
                 : !isInstalled ? $"{selected.DisplayName} isn't installed. Pick another AI under Options, or install it."
                 : $"Write the notes with {selected.DisplayName} from the commits in the range (by default, since the last tag), " +
-                  "at the detail level set under Options, following the Instructions if any.";
+                  "at the detail level set under Options, following the Instructions if any." +
+                  (includeTestCases ? " Also writes test cases for the test team." : "");
         }
 
         private void OnGenerateClicked()
@@ -278,11 +305,14 @@ namespace EasyBuilder
             }
 
             var append = false;
+            var includeTestCases = settings.IncludeTestCases;
+            var hasTestCases = includeTestCases && !string.IsNullOrWhiteSpace(profile.TestCases);
 
-            if (!string.IsNullOrWhiteSpace(profile.Notes))
+            if (!string.IsNullOrWhiteSpace(profile.Notes) || hasTestCases)
             {
+                var what = string.IsNullOrWhiteSpace(profile.Notes) ? "test cases" : hasTestCases ? "notes and test cases" : "notes";
                 var choice = EditorUtility.DisplayDialogComplex("Generate Changelog",
-                    $"{profile.DisplayName} already has notes. Replace them, or add the generated notes below them?", "Replace", "Cancel", "Add Below");
+                    $"{profile.DisplayName} already has {what}. Replace them, or add the generated ones below them?", "Replace", "Cancel", "Add Below");
 
                 if (choice == 1)
                     return;
@@ -304,7 +334,7 @@ namespace EasyBuilder
             try
             {
                 var generated = await ChangelogGenerator.GenerateAsync(ai, settings.ChangelogDetail, settings.ChangelogAITimeout,
-                    profile.CommitsFrom, profile.CommitsTo, profile.GenerateInstructions, _cancellation.Token);
+                    profile.CommitsFrom, profile.CommitsTo, profile.GenerateInstructions, includeTestCases, _cancellation.Token);
 
                 // The asset may have been deleted while the AI was answering.
                 if (profile == null)
@@ -312,12 +342,17 @@ namespace EasyBuilder
 
                 // Written to the profile it was generated for, even if another one is shown now. Undoable.
                 var serialized = new SerializedObject(profile);
-                var notes = serialized.FindProperty(VersionProfileSO.NotesProperty);
-                notes.stringValue = append ? Changelog.Normalize(notes.stringValue) + "\n" + generated : generated;
+                Write(serialized.FindProperty(VersionProfileSO.NotesProperty), generated.Notes, append);
+
+                if (includeTestCases)
+                    Write(serialized.FindProperty(VersionProfileSO.TestCasesProperty), generated.TestCases, append);
+
                 serialized.ApplyModifiedProperties();
                 AssetDatabase.SaveAssetIfDirty(profile);
 
-                Debug.Log($"[EasyBuilder] {ai.DisplayName} wrote the notes for {profile.DisplayName}. Review them before building.");
+                Debug.Log($"[EasyBuilder] {ai.DisplayName} wrote the {(includeTestCases ? "notes and test cases" : "notes")} for " +
+                          $"{profile.DisplayName}. Review them before building." +
+                          (includeTestCases && generated.TestCases.Length == 0 ? " It wrote no test cases." : ""));
             }
             catch (OperationCanceledException)
             {
@@ -337,6 +372,16 @@ namespace EasyBuilder
                 _generateButton.text = GenerateText;
                 RefreshAI();
             }
+        }
+
+        // Replaces the text, or adds the generated lines below it. Empty generated text leaves it unchanged when adding.
+        private static void Write(SerializedProperty property, string generated, bool append)
+        {
+            var existing = Changelog.Normalize(property.stringValue);
+
+            property.stringValue = !append || existing.Length == 0 ? generated
+                : generated.Length == 0 ? existing
+                : existing + "\n" + generated;
         }
     }
 }

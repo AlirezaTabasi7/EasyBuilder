@@ -125,6 +125,36 @@ namespace EasyBuilder
             return text.ToString().TrimEnd('\n');
         }
 
+        /// <summary>
+        /// The test cases as a markdown checklist (<c>- [ ] text</c>), one per line; indented lines stay under the test
+        /// case above as steps. Empty when there are none.
+        /// </summary>
+        public static string FormatTestCases(string testCases)
+        {
+            var text = new StringBuilder();
+
+            foreach (var rawLine in Normalize(testCases).Split('\n'))
+            {
+                if (string.IsNullOrWhiteSpace(rawLine))
+                    continue;
+
+                var line = rawLine.Trim();
+
+                if (char.IsWhiteSpace(rawLine[0]) && text.Length > 0)
+                {
+                    text.Append("  ").Append(BulletPattern.IsMatch(line) ? line : "- " + line).Append('\n');
+                    continue;
+                }
+
+                line = Regex.Replace(BulletPattern.Replace(line, string.Empty), @"^\[[ xX]\]\s*", string.Empty);
+
+                if (line.Length > 0)
+                    text.Append("- [ ] ").Append(line).Append('\n');
+            }
+
+            return text.ToString().TrimEnd('\n');
+        }
+
         private static List<Item> Parse(string notes)
         {
             var items = new List<Item>();
