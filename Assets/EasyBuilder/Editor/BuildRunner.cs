@@ -59,6 +59,9 @@ namespace EasyBuilder
             /// <summary>Which kinds of changes are written out. Breaking changes always are.</summary>
             public ChangelogDetail ChangelogDetail = ChangelogDetail.Normal;
 
+            /// <summary>The language of the changelog files' headings.</summary>
+            public ChangelogLanguage ChangelogLanguage = ChangelogLanguage.English;
+
             /// <summary>
             /// For the test team, one test case per line. When set, they are listed after the notes in the changelog file
             /// (not in the history file).
@@ -267,7 +270,8 @@ namespace EasyBuilder
             if ((notes.Length == 0 && testCases.Length == 0) || !results.Any(result => result.Result == BuildResult.Succeeded))
                 return;
 
-            var formatted = EasyBuilder.Changelog.Format(notes, request.ChangelogDetail);
+            var language = request.ChangelogLanguage;
+            var formatted = EasyBuilder.Changelog.Format(notes, request.ChangelogDetail, "## ", language);
 
             if (formatted.Length == 0 && testCases.Length == 0)
             {
@@ -279,7 +283,8 @@ namespace EasyBuilder
 
             // First the changelog, then the test cases for the test team.
             if (testCases.Length > 0)
-                formatted = (formatted.Length > 0 ? formatted + "\n\n" : string.Empty) + "## Test Cases\n\n" + testCases;
+                formatted = (formatted.Length > 0 ? formatted + "\n\n" : string.Empty) +
+                            $"## {EasyBuilder.Changelog.TestCasesTitle(language)}\n\n{testCases}";
 
             try
             {
@@ -303,7 +308,7 @@ namespace EasyBuilder
 
             try
             {
-                var historyPath = EasyBuilder.Changelog.UpdateHistory(request.ChangelogHistoryFile, notes, request.ChangelogDetail, target);
+                var historyPath = EasyBuilder.Changelog.UpdateHistory(request.ChangelogHistoryFile, notes, request.ChangelogDetail, target, language);
                 Debug.Log($"[EasyBuilder] Added this version to the changelog history in {historyPath}");
             }
             catch (Exception e)
@@ -533,6 +538,7 @@ namespace EasyBuilder
         /// <item><c>-ebChangelogHistory &lt;path&gt;</c> a running changelog (e.g. CHANGELOG.md) to add this version to.
         /// Defaults to the window's setting.</item>
         /// <item><c>-ebChangelogDetail Brief|Normal|Detailed</c> which changes are written. Defaults to the window's setting.</item>
+        /// <item><c>-ebChangelogLanguage en|fa</c> the language of the changelog files' headings. Defaults to the window's setting.</item>
         /// <item><c>-ebIncludeTestCases</c> lists the version profile's test cases after the notes in the changelog file.
         /// Defaults to the window's Include Test Cases setting.</item>
         /// </list>
@@ -571,6 +577,7 @@ namespace EasyBuilder
                 Changelog = saved.Changelog,
                 ChangelogHistoryFile = saved.ChangelogHistoryFile,
                 ChangelogDetail = saved.ChangelogDetail,
+                ChangelogLanguage = saved.ChangelogLanguage,
                 TestCases = saved.TestCases,
             };
 
@@ -628,6 +635,16 @@ namespace EasyBuilder
                     request.ChangelogDetail = detail;
                 else
                     errors.Add($"-ebChangelogDetail must be Brief, Normal or Detailed, got '{detailArgument}'.");
+            }
+
+            var languageArgument = GetArgument(args, "-ebChangelogLanguage");
+
+            if (languageArgument != null)
+            {
+                if (EasyBuilder.Changelog.TryParseLanguage(languageArgument, out var language))
+                    request.ChangelogLanguage = language;
+                else
+                    errors.Add($"-ebChangelogLanguage must be en or fa, got '{languageArgument}'.");
             }
 
             var profileArgument = GetArgument(args, "-ebProfiles");

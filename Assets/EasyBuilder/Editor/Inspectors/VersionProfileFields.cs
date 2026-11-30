@@ -334,7 +334,8 @@ namespace EasyBuilder
             try
             {
                 var generated = await ChangelogGenerator.GenerateAsync(ai, settings.ChangelogDetail, settings.ChangelogAITimeout,
-                    profile.CommitsFrom, profile.CommitsTo, profile.GenerateInstructions, includeTestCases, _cancellation.Token);
+                    profile.CommitsFrom, profile.CommitsTo, profile.GenerateInstructions, includeTestCases,
+                    settings.ChangelogLanguage, _cancellation.Token);
 
                 // The asset may have been deleted while the AI was answering.
                 if (profile == null)

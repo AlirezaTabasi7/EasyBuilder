@@ -220,6 +220,12 @@ namespace EasyBuilder
                           "Detailed: everything, including docs, maintenance and indented detail lines. Breaking changes are always listed.",
             });
 
+            options.Add(new PropertyField(_settings.FindProperty(EasyBuilderSettings.ChangelogLanguageProperty), "Language")
+            {
+                tooltip = "English or Persian (fa). Generate writes the notes and test cases in this language (types such as feat: and " +
+                          "fix: stay in English), and the changelog file's headings use it.",
+            });
+
             var testCasesToggle = new Toggle("Include Test Cases")
             {
                 bindingPath = EasyBuilderSettings.IncludeTestCasesProperty,

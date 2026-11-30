@@ -87,9 +87,10 @@ namespace EasyBuilder
         /// <param name="to">The last commit, tag or branch included. Empty: HEAD.</param>
         /// <param name="instructions">Optional extra instructions from the user, e.g. which changes to focus on.</param>
         /// <param name="includeTestCases">Also write test cases for the test team, after the notes.</param>
+        /// <param name="language">The language of the descriptions and test cases.</param>
         public static async Task<ChangelogResult> GenerateAsync(ChangelogAI ai, ChangelogDetail detail, int timeoutSeconds,
             string from = null, string to = null, string instructions = null, bool includeTestCases = false,
-            CancellationToken cancellationToken = default)
+            ChangelogLanguage language = ChangelogLanguage.English, CancellationToken cancellationToken = default)
         {
             var commits = GetCommits(from, to, out var range);
 
@@ -105,6 +106,7 @@ namespace EasyBuilder
                                $"{instructions}\n\n"
                              : string.Empty) +
                          (includeTestCases ? TestCasesInstructions + "\n\n" : string.Empty) +
+                         (language == ChangelogLanguage.Persian ? PersianInstructions + "\n\n" : string.Empty) +
                          $"Commits {range}, newest first:\n\n{commits}";
             timeoutSeconds = Mathf.Clamp(timeoutSeconds, MinTimeoutSeconds, MaxTimeoutSeconds);
 
@@ -179,6 +181,12 @@ namespace EasyBuilder
             "Write each test case as a short, concrete check a tester can do in the game, e.g. " +
             "`- Buy an item in the shop: coins go down and the item is in the inventory`. Never invent changes.\n" +
             "If the notes are NONE, still write NONE first, then the test cases.";
+
+        // Only the words change: the types, scopes and markers are read by Easy Builder, so they stay in English.
+        private const string PersianInstructions =
+            "Language: write every description (and every test case) in Persian (Farsi), in plain language a player or " +
+            "tester understands. Keep the `type(scope):` prefix in English, e.g. `fix(ui): رفع کرش هنگام باز کردن فروشگاه`, and keep " +
+            "the `" + TestCasesMarker + "` line and the word NONE in English.";
 
         // One "- text" test case per line, so they're easy to tell apart; indented lines under a test case (steps) are kept.
         private static string CleanTestCases(string text)

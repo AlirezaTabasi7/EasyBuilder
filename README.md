@@ -212,6 +212,8 @@ For the notes of one release, leave From empty and set To to its tag (e.g. `v2.1
 
 You can edit them like the notes. They're only written to the changelog file next to the builds, never to the history file.
 
+**Language** (under **Options**) switches between English and Persian (fa). In Persian, **Generate** writes the notes and test cases in Persian (keeping the `feat:` / `fix:` types in English, since Easy Builder sorts by them), and the changelog file's headings are Persian (`ویژگی‌های جدید`, `رفع اشکال‌ها`, `موارد تست`, …). The file is plain Markdown with no HTML; viewers such as GitHub, VS Code and Rider show each Persian line right to left on their own. In the history file, only this version's entry is in Persian; its `## v1.2.0 (build 46)` heading stays the same so rebuilding still replaces it.
+
 While it runs, the button turns into **Cancel** and counts the seconds. **AI Timeout (s)** under **Options** (120 by default) stops waiting after that many seconds and stops the tool.
 
 Generate is only available in the Editor (the window or the version's Inspector). On CI, the version's saved notes are used, or pass notes with `-ebChangelogFile`.
@@ -270,6 +272,7 @@ Unity -batchmode -quit -projectPath . -buildTarget Android ^
 | `-ebChangelogFile <path>` | Reads the changelog notes from a file instead (relative to the project folder or absolute), for example one your pipeline generates from `git log`. Takes priority over `-ebChangelog`. |
 | `-ebChangelogHistory <path>` | Running changelog to add this version to (relative to the project folder or absolute). Defaults to the window's setting. |
 | `-ebChangelogDetail <level>` | `Brief`, `Normal` or `Detailed`. Defaults to the window's setting. |
+| `-ebChangelogLanguage <en\|fa>` | Language of the changelog files' headings: `en` or `fa` (Persian). Defaults to the window's setting. |
 | `-ebIncludeTestCases` | Lists the version profile's **Test Cases** after the notes in the changelog file, for the test team. Defaults to the window's **Include Test Cases**, which CI machines usually don't have, so pass it there. |
 
 For example, to use the commit messages since the last tag as the notes (bash):

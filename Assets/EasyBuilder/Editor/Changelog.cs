@@ -22,6 +22,16 @@ namespace EasyBuilder
         Detailed,
     }
 
+    /// <summary>The language of the changelog file's headings and of the notes Generate writes.</summary>
+    public enum ChangelogLanguage
+    {
+        [InspectorName("English (en)")]
+        English,
+
+        [InspectorName("Persian (fa)")]
+        Persian,
+    }
+
     /// <summary>
     /// Writes the batch's changelog: the notes grouped by type (feat, fix, …) into a file next to the builds, and
     /// optionally as a new entry in a running history file such as CHANGELOG.md.
@@ -38,29 +48,60 @@ namespace EasyBuilder
 
         private sealed class Category
         {
+            /// <summary>English; also how a "## Fixes" heading in the notes is recognized.</summary>
             public readonly string Title;
+            public readonly string PersianTitle;
             public readonly ChangelogDetail MinDetail;
             public readonly string[] Types;
 
-            public Category(string title, ChangelogDetail minDetail, params string[] types)
+            public Category(string title, string persianTitle, ChangelogDetail minDetail, params string[] types)
             {
                 Title = title;
+                PersianTitle = persianTitle;
                 MinDetail = minDetail;
                 Types = types;
             }
+
+            public string TitleIn(ChangelogLanguage language) => language == ChangelogLanguage.Persian ? PersianTitle : Title;
         }
 
         // In the order they are written.
         private static readonly Category[] Categories =
         {
-            new("Features", ChangelogDetail.Brief, "feat", "feature", "features", "add", "new"),
-            new("Fixes", ChangelogDetail.Brief, "fix", "fixes", "bugfix", "hotfix", "bug"),
-            new("Performance", ChangelogDetail.Normal, "perf", "performance"),
-            new("Changes", ChangelogDetail.Normal, "refactor", "change", "changes", "improve", "improvement", "update", "style", "revert"),
-            new("Documentation", ChangelogDetail.Detailed, "docs", "doc", "documentation"),
-            new("Maintenance", ChangelogDetail.Detailed, "chore", "build", "ci", "test", "tests", "deps", "maintenance"),
-            new("Other", ChangelogDetail.Brief),
+            new("Features", "ویژگی‌های جدید", ChangelogDetail.Brief, "feat", "feature", "features", "add", "new"),
+            new("Fixes", "رفع اشکال‌ها", ChangelogDetail.Brief, "fix", "fixes", "bugfix", "hotfix", "bug"),
+            new("Performance", "بهبود عملکرد", ChangelogDetail.Normal, "perf", "performance"),
+            new("Changes", "تغییرات", ChangelogDetail.Normal, "refactor", "change", "changes", "improve", "improvement", "update", "style", "revert"),
+            new("Documentation", "مستندات", ChangelogDetail.Detailed, "docs", "doc", "documentation"),
+            new("Maintenance", "نگهداری", ChangelogDetail.Detailed, "chore", "build", "ci", "test", "tests", "deps", "maintenance"),
+            new("Other", "سایر موارد", ChangelogDetail.Brief),
         };
+
+        private static string BreakingLabel(ChangelogLanguage language) =>
+            language == ChangelogLanguage.Persian ? "تغییر ناسازگار:" : "Breaking:";
+
+        public static string TestCasesTitle(ChangelogLanguage language) =>
+            language == ChangelogLanguage.Persian ? "موارد تست" : "Test Cases";
+
+        /// <summary>"en" / "fa", or the enum name ("English", "Persian", "Farsi"), in any case.</summary>
+        public static bool TryParseLanguage(string value, out ChangelogLanguage language)
+        {
+            switch (value?.Trim().ToLowerInvariant())
+            {
+                case "en":
+                case "english":
+                    language = ChangelogLanguage.English;
+                    return true;
+                case "fa":
+                case "persian":
+                case "farsi":
+                    language = ChangelogLanguage.Persian;
+                    return true;
+                default:
+                    language = default;
+                    return false;
+            }
+        }
 
         private static Category Other => Categories[Categories.Length - 1];
 
@@ -86,7 +127,8 @@ namespace EasyBuilder
         /// <c>type(scope): text</c>; a markdown heading such as <c>## Fixes</c> sets the group for the untagged
         /// lines under it, and indented lines add detail to the line above. Empty when nothing is left.
         /// </summary>
-        public static string Format(string notes, ChangelogDetail detail, string headingPrefix = "## ")
+        public static string Format(string notes, ChangelogDetail detail, string headingPrefix = "## ",
+            ChangelogLanguage language = ChangelogLanguage.English)
         {
             var items = Parse(Normalize(notes));
             var text = new StringBuilder();
@@ -102,14 +144,14 @@ namespace EasyBuilder
                 if (text.Length > 0)
                     text.Append('\n');
 
-                text.Append(headingPrefix).Append(category.Title).Append("\n\n");
+                text.Append(headingPrefix).Append(category.TitleIn(language)).Append("\n\n");
 
                 foreach (var item in inCategory)
                 {
                     text.Append("- ");
 
                     if (item.Breaking)
-                        text.Append("**Breaking:** ");
+                        text.Append("**").Append(BreakingLabel(language)).Append("** ");
 
                     if (detail >= ChangelogDetail.Normal && !string.IsNullOrEmpty(item.Scope))
                         text.Append("**").Append(item.Scope).Append(":** ");
@@ -271,11 +313,13 @@ namespace EasyBuilder
         /// file if needed. An existing entry for the same version and build number is replaced, so rebuilding
         /// doesn't add duplicates. The notes are formatted with level-3 headings.
         /// </summary>
-        public static string UpdateHistory(string historyFile, string notes, ChangelogDetail detail, BuildTarget target)
+        public static string UpdateHistory(string historyFile, string notes, ChangelogDetail detail, BuildTarget target,
+            ChangelogLanguage language = ChangelogLanguage.English)
         {
             var path = ResolvePath(historyFile);
+            // The entry heading stays in this form in every language: rebuilding finds and replaces its entry by it.
             var heading = $"{EntryPrefix}v{PlayerSettings.bundleVersion} (build {BuildRunner.GetBuildNumber(target)})";
-            var entry = $"{heading} - {DateTime.Now:yyyy-MM-dd}\n\n{Format(notes, detail, "### ")}\n";
+            var entry = $"{heading} - {DateTime.Now:yyyy-MM-dd}\n\n{Format(notes, detail, "### ", language)}\n";
 
             var lines = File.Exists(path)
                 ? File.ReadAllText(path).Replace("\r\n", "\n").Split('\n').ToList()

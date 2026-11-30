@@ -24,6 +24,7 @@ namespace EasyBuilder
         public const string ChangelogDetailProperty = nameof(changelogDetail);
         public const string ChangelogAITimeoutProperty = nameof(changelogAITimeout);
         public const string IncludeTestCasesProperty = nameof(includeTestCases);
+        public const string ChangelogLanguageProperty = nameof(changelogLanguage);
 
         [SerializeField] private List<BaseBuildProfileSO> profiles = new();
         [SerializeField] private List<BaseBuildProfileSO> disabledProfiles = new();
@@ -37,6 +38,7 @@ namespace EasyBuilder
         [SerializeField] private string changelogAI;
         [SerializeField] private int changelogAITimeout = ChangelogGenerator.DefaultTimeoutSeconds;
         [SerializeField] private bool includeTestCases;
+        [SerializeField] private ChangelogLanguage changelogLanguage = ChangelogLanguage.English;
         // Up to v2.1 the notes were kept here; they move into the first version profile created.
         [SerializeField, FormerlySerializedAs("changelog")] private string legacyChangelog;
         [SerializeField] private bool legacySelectionImported;
@@ -121,6 +123,9 @@ namespace EasyBuilder
         /// </summary>
         public bool IncludeTestCases => includeTestCases;
 
+        /// <summary>The changelog file's headings, and the language Generate writes the notes and test cases in.</summary>
+        public ChangelogLanguage ChangelogLanguage => changelogLanguage;
+
         /// <summary>The version that is built: its version, build number and changelog notes.</summary>
         public VersionProfileSO VersionProfile => versionProfile;
 
@@ -157,6 +162,7 @@ namespace EasyBuilder
             Changelog = versionProfile != null ? versionProfile.Notes : null,
             ChangelogHistoryFile = changelogHistoryFile,
             ChangelogDetail = changelogDetail,
+            ChangelogLanguage = changelogLanguage,
             TestCases = includeTestCases && versionProfile != null ? versionProfile.TestCases : null,
         };
 
