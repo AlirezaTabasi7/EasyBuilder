@@ -533,6 +533,8 @@ namespace EasyBuilder
         /// <item><c>-ebChangelogHistory &lt;path&gt;</c> a running changelog (e.g. CHANGELOG.md) to add this version to.
         /// Defaults to the window's setting.</item>
         /// <item><c>-ebChangelogDetail Brief|Normal|Detailed</c> which changes are written. Defaults to the window's setting.</item>
+        /// <item><c>-ebIncludeTestCases</c> lists the version profile's test cases after the notes in the changelog file.
+        /// Defaults to the window's Include Test Cases setting.</item>
         /// </list>
         /// Keystore passwords are read from the environment variables named in the keystore profile.
         /// Exits with code 0 when every profile built and 1 otherwise.
@@ -582,6 +584,17 @@ namespace EasyBuilder
 
                 if (request.Version == null)
                     errors.Add($"Version profile not found: {versionProfileArgument}");
+            }
+
+            // The window's Include Test Cases is saved per user, so CI doesn't have it; this turns it on for one build.
+            if (args.Contains("-ebIncludeTestCases"))
+            {
+                if (request.Version == null)
+                    errors.Add("-ebIncludeTestCases needs a version profile to read the test cases from. Pass -ebVersionProfile.");
+                else if (string.IsNullOrWhiteSpace(request.Version.TestCases))
+                    Debug.LogWarning($"[EasyBuilder] -ebIncludeTestCases: {request.Version.DisplayName} has no test cases, so none are written.");
+                else
+                    request.TestCases = request.Version.TestCases;
             }
 
             var changelogText = GetArgument(args, "-ebChangelog");

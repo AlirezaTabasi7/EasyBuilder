@@ -270,6 +270,7 @@ Unity -batchmode -quit -projectPath . -buildTarget Android ^
 | `-ebChangelogFile <path>` | Reads the changelog notes from a file instead (relative to the project folder or absolute), for example one your pipeline generates from `git log`. Takes priority over `-ebChangelog`. |
 | `-ebChangelogHistory <path>` | Running changelog to add this version to (relative to the project folder or absolute). Defaults to the window's setting. |
 | `-ebChangelogDetail <level>` | `Brief`, `Normal` or `Detailed`. Defaults to the window's setting. |
+| `-ebIncludeTestCases` | Lists the version profile's **Test Cases** after the notes in the changelog file, for the test team. Defaults to the window's **Include Test Cases**, which CI machines usually don't have, so pass it there. |
 
 For example, to use the commit messages since the last tag as the notes (bash):
 ```bash
