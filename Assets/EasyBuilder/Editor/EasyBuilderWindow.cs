@@ -281,7 +281,7 @@ namespace EasyBuilder
             }
 
             // Rebuild the popup only when the list or a name changed, so an open popup isn't closed every time.
-            var key = string.Join("|", all.Select(profile => profile.GetInstanceID() + ":" + profile.DisplayName));
+            var key = string.Join("|", all.Select(profile => AssetDatabase.GetAssetPath(profile) + ":" + profile.DisplayName));
 
             if (_versionPopup == null || key != _versionKeys)
             {
