@@ -218,12 +218,19 @@ namespace EasyBuilder
         }
 
         /// <summary>
-        /// Writes the formatted notes to <c>Changelog_v&lt;version&gt;_&lt;build&gt;.md</c> in the output folder and
-        /// returns its path.
+        /// Writes the formatted notes to <c>&lt;product&gt;_Changelog_v&lt;version&gt;_&lt;build&gt;.md</c> in the output
+        /// folder and returns its path. The product is Player Settings' product name, or the project folder's name when
+        /// that is empty.
         /// </summary>
         public static string WriteReleaseNotes(string outputFolder, string formattedNotes, BuildTarget target)
         {
-            var fileName = BuildRunner.SanitizeFileName($"Changelog_v{PlayerSettings.bundleVersion}_{BuildRunner.GetBuildNumber(target)}.md");
+            var product = PlayerSettings.productName?.Trim();
+
+            if (string.IsNullOrEmpty(product))
+                product = Path.GetFileName(ProjectFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+
+            var fileName = BuildRunner.SanitizeFileName(
+                $"{product}_Changelog_v{PlayerSettings.bundleVersion}_{BuildRunner.GetBuildNumber(target)}.md");
             var path = Path.Combine(outputFolder, fileName);
             File.WriteAllText(path, formattedNotes + "\n", new UTF8Encoding(false));
             return path;

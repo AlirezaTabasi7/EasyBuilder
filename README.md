@@ -160,7 +160,7 @@ refactor!: New save format
 Tweaked the tutorial text
 ```
 
-After the batch, Easy Builder writes only your notes, grouped and sorted, to `Changelog_v<version>_<build number>.md` in the output folder:
+After the batch, Easy Builder writes only your notes, grouped and sorted, to `<product name>_Changelog_v<version>_<build number>.md` in the output folder (the product name from Player Settings, e.g. `My Game_Changelog_v1.2.0_46.md`):
 
 | Group | Types | Shown from |
 |---|---|---|

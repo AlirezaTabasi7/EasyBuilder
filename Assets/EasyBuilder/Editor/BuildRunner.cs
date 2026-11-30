@@ -46,7 +46,7 @@ namespace EasyBuilder
 
             /// <summary>
             /// What changed in this version, one change per line, optionally as <c>type(scope): text</c>. When set, the
-            /// notes are grouped by type (features, fixes, …) into Changelog_v&lt;version&gt;_&lt;build&gt;.md in the output folder.
+            /// notes are grouped by type (features, fixes, …) into &lt;product&gt;_Changelog_v&lt;version&gt;_&lt;build&gt;.md in the output folder.
             /// </summary>
             public string Changelog;
 
