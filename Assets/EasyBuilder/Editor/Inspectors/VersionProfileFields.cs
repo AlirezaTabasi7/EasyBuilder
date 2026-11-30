@@ -64,6 +64,20 @@ namespace EasyBuilder
             commitRow.Add(_generateButton);
             Add(commitRow);
 
+            // Optional extra instructions for the AI, saved with the version like the commit range.
+            var instructionsField = new TextField("Instructions")
+            {
+                multiline = true,
+                isDelayed = true,
+                bindingPath = VersionProfileSO.GenerateInstructionsProperty,
+                tooltip = "Optional. Tells the AI what to focus on when you click Generate, e.g. \"Only the shop and inventory changes\", " +
+                          "\"Leave out the editor tools\" or \"Write it for testers\". The notes keep the usual one-change-per-line format.",
+            };
+            instructionsField.textEdition.placeholder = "Optional, e.g. only the shop changes";
+            instructionsField.textEdition.hidePlaceholderOnFocus = true;
+            instructionsField.style.whiteSpace = WhiteSpace.Normal;
+            Add(instructionsField);
+
             _cantGenerateInfo = new HelpBox(string.Empty, HelpBoxMessageType.Info);
             Add(_cantGenerateInfo);
 
@@ -235,7 +249,7 @@ namespace EasyBuilder
             _generateButton.tooltip = gitProblem != null ? $"Can't generate: {gitProblem}"
                 : !isInstalled ? $"{selected.DisplayName} isn't installed. Pick another AI under Options, or install it."
                 : $"Write the notes with {selected.DisplayName} from the commits in the range (by default, since the last tag), " +
-                  "at the detail level set under Options.";
+                  "at the detail level set under Options, following the Instructions if any.";
         }
 
         private void OnGenerateClicked()
@@ -290,7 +304,7 @@ namespace EasyBuilder
             try
             {
                 var generated = await ChangelogGenerator.GenerateAsync(ai, settings.ChangelogDetail, settings.ChangelogAITimeout,
-                    profile.CommitsFrom, profile.CommitsTo, _cancellation.Token);
+                    profile.CommitsFrom, profile.CommitsTo, profile.GenerateInstructions, _cancellation.Token);
 
                 // The asset may have been deleted while the AI was answering.
                 if (profile == null)

@@ -199,6 +199,8 @@ Both fields take a commit hash, tag or branch, typed in or chosen with **▾** f
 
 For the notes of one release, leave From empty and set To to its tag (e.g. `v2.1`). Setting From to `v2.0` would also include the commit tagged `v2.0`.
 
+**Instructions** (optional, saved with the version) tells the AI what you want from those commits, e.g. *Only the shop and inventory changes*, *Leave out the editor tools* or *Write it for testers*. The notes keep the usual one-change-per-line format, and the AI still only lists changes found in the commits.
+
 While it runs, the button turns into **Cancel** and counts the seconds. **AI Timeout (s)** under **Options** (120 by default) stops waiting after that many seconds and stops the tool.
 
 Generate is only available in the Editor (the window or the version's Inspector). On CI, the version's saved notes are used, or pass notes with `-ebChangelogFile`.

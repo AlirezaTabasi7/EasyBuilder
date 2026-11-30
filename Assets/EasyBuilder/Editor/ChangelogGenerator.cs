@@ -72,15 +72,24 @@ namespace EasyBuilder
         /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
         /// <param name="from">The first commit, tag or branch included. Empty: the commits after the newest tag before <paramref name="to"/>.</param>
         /// <param name="to">The last commit, tag or branch included. Empty: HEAD.</param>
+        /// <param name="instructions">Optional extra instructions from the user, e.g. which changes to focus on.</param>
         public static async Task<string> GenerateAsync(ChangelogAI ai, ChangelogDetail detail, int timeoutSeconds,
-            string from = null, string to = null, CancellationToken cancellationToken = default)
+            string from = null, string to = null, string instructions = null, CancellationToken cancellationToken = default)
         {
             var commits = GetCommits(from, to, out var range);
 
             if (string.IsNullOrWhiteSpace(commits))
                 throw new InvalidOperationException($"There are no commits {range} to write a changelog from.");
 
-            var prompt = $"Detail level: {detail}.\n{DetailInstructions(detail)}\n\nCommits {range}, newest first:\n\n{commits}";
+            instructions = instructions?.Trim();
+            var hasInstructions = !string.IsNullOrEmpty(instructions);
+
+            var prompt = $"Detail level: {detail}.\n{DetailInstructions(detail)}\n\n" +
+                         (hasInstructions
+                             ? "Extra instructions from the user (follow them, but keep the line format above and never invent changes):\n" +
+                               $"{instructions}\n\n"
+                             : string.Empty) +
+                         $"Commits {range}, newest first:\n\n{commits}";
             timeoutSeconds = Mathf.Clamp(timeoutSeconds, MinTimeoutSeconds, MaxTimeoutSeconds);
 
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
@@ -112,8 +121,10 @@ namespace EasyBuilder
             var notes = Clean(answer);
 
             if (notes.Trim('.', ' ').Equals("NONE", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException($"No changes worth listing at the {detail} detail level in the commits {range}." +
-                                                    (detail < ChangelogDetail.Detailed ? " Try the Detailed level." : ""));
+                throw new InvalidOperationException($"No changes worth listing at the {detail} detail level in the commits {range}" +
+                                                    (hasInstructions ? " that match the instructions." : ".") +
+                                                    (detail < ChangelogDetail.Detailed ? " Try the Detailed level." : "") +
+                                                    (hasInstructions ? " Or change the instructions." : ""));
 
             return notes;
         }
@@ -125,7 +136,9 @@ namespace EasyBuilder
             "Write short descriptions a player or tester understands, e.g. `fix: Crash when opening the shop`.\n" +
             "Merge commits that describe the same change, skip merge commits and version bumps, and never invent changes.\n" +
             "To add detail to a change, put it on the next line, indented by two spaces.\n" +
-            "If no commit is worth listing at the requested detail level, answer with exactly NONE.\n" +
+            "The user may add extra instructions, such as which changes to include or leave out, or how to word them; follow them " +
+            "within these rules.\n" +
+            "If no commit is worth listing at the requested detail level (and matches the user's instructions), answer with exactly NONE.\n" +
             "No headings, no introduction, no closing remarks, no code fences.";
 
         private static string DetailInstructions(ChangelogDetail detail) => detail switch
